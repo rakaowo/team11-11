@@ -1,13 +1,32 @@
 const STORAGE_KEY = "team11.tasks";
+const ASSIGNEE_STORAGE_KEY = "team11.assignees";
+const TASK_STATUSES = [
+  { value: "not-started", label: "未着手" },
+  { value: "in-progress", label: "作業中" },
+  { value: "completed", label: "完了" },
+];
+const taskDateFormatter = new Intl.DateTimeFormat("ja-JP", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const form = document.querySelector("#task-form");
 const nameInput = document.querySelector("#task-name");
 const descriptionInput = document.querySelector("#task-description");
+const assigneeNameInput = document.querySelector("#assignee-name");
+const addAssigneeButton = document.querySelector("#add-assignee-button");
+const assigneeOptions = document.querySelector("#assignee-options");
+const assigneeEmptyState = document.querySelector("#assignee-empty-state");
 const submitButton = document.querySelector("#submit-button");
-const message = document.querySelector("#form-message");
-const taskList = document.querySelector("#task-list");
+const message = document.querySelector("#form-message, #board-message");
 const taskCount = document.querySelector("#task-count");
 const emptyState = document.querySelector("#empty-state");
+const taskColumns = [...document.querySelectorAll(".task-column")];
+const isCreatePage = form !== null;
+const isBoardPage = taskColumns.length > 0;
 
 function readTasks() {
   const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -26,12 +45,49 @@ function readTasks() {
     task &&
     typeof task.name === "string" &&
     typeof task.description === "string" &&
-    typeof task.createdAt === "string"
+    typeof task.createdAt === "string" &&
+    !Number.isNaN(Date.parse(task.createdAt)) &&
+    (task.assignees === undefined ||
+      (Array.isArray(task.assignees) &&
+        task.assignees.every((assignee) => typeof assignee === "string"))) &&
+    (task.status === undefined ||
+      TASK_STATUSES.some((status) => status.value === task.status))
   )) {
     throw new Error("保存済みの課題データの形式が正しくありません。");
   }
 
-  return tasks;
+  return tasks.map((task) => ({
+    ...task,
+    assignees: task.assignees ?? [],
+    status: task.status ?? "not-started",
+  }));
+}
+
+function readAssignees() {
+  const saved = window.localStorage.getItem(ASSIGNEE_STORAGE_KEY);
+  if (saved === null) {
+    return [];
+  }
+
+  let savedAssignees;
+  try {
+    savedAssignees = JSON.parse(saved);
+  } catch (error) {
+    throw new Error("保存済みの担当者を読み取れません。ブラウザーの保存データを確認してください。", { cause: error });
+  }
+
+  if (!Array.isArray(savedAssignees) ||
+      !savedAssignees.every((assignee) =>
+        typeof assignee === "string" &&
+        assignee.length > 0 &&
+        assignee === assignee.trim()
+      ) ||
+      new Set(savedAssignees).size !== savedAssignees.length
+  ) {
+    throw new Error("保存済みの担当者データの形式が正しくありません。");
+  }
+
+  return savedAssignees;
 }
 
 function showMessage(text, isError = false) {
@@ -39,72 +95,217 @@ function showMessage(text, isError = false) {
   message.classList.toggle("is-error", isError);
 }
 
-function renderTasks() {
-  taskList.replaceChildren();
+function renderAssignees() {
+  const selectedAssignees = new Set(
+    [...assigneeOptions.querySelectorAll('input[name="assignees"]:checked')]
+      .map((input) => input.value)
+  );
+  assigneeOptions.replaceChildren();
 
-  for (const task of tasks) {
+  for (const assignee of assignees) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    const name = document.createElement("span");
+
+    label.className = "assignee-option";
+    checkbox.type = "checkbox";
+    checkbox.name = "assignees";
+    checkbox.value = assignee;
+    checkbox.checked = selectedAssignees.has(assignee);
+    name.textContent = assignee;
+    label.append(checkbox, name);
+    assigneeOptions.append(label);
+  }
+
+  assigneeEmptyState.hidden = assignees.length > 0;
+}
+
+function renderTasks() {
+  for (const column of taskColumns) {
+    column.querySelector(".task-list").replaceChildren();
+  }
+
+  tasks.forEach((task, taskIndex) => {
+    const column = taskColumns.find((candidate) => candidate.dataset.status === task.status);
+    const taskList = column.querySelector(".task-list");
     const item = document.createElement("li");
     const card = document.createElement("article");
     const title = document.createElement("h3");
     const description = document.createElement("p");
+    const assigneeList = document.createElement("p");
+    const createdAt = document.createElement("p");
+    const statusField = document.createElement("label");
+    const statusLabel = document.createElement("span");
+    const statusSelect = document.createElement("select");
 
     card.className = "task-card";
     title.textContent = task.name;
-    description.textContent = task.description;
-    card.append(title, description);
+    description.className = "task-description";
+    description.textContent = task.description.split(/\r\n|\r|\n/, 1)[0];
+    description.title = task.description;
+    assigneeList.className = "task-assignees";
+    assigneeList.textContent = task.assignees.length
+      ? `担当者: ${task.assignees.join("、")}`
+      : "担当者: 未設定";
+    createdAt.className = "task-created-at";
+    createdAt.textContent = `追加日時: ${taskDateFormatter.format(new Date(task.createdAt))}`;
+    statusField.className = "task-status";
+    statusLabel.textContent = "進捗状況";
+    statusSelect.dataset.taskIndex = String(taskIndex);
+
+    for (const status of TASK_STATUSES) {
+      const option = document.createElement("option");
+      option.value = status.value;
+      option.textContent = status.label;
+      option.selected = status.value === task.status;
+      statusSelect.append(option);
+    }
+
+    statusSelect.addEventListener("change", () => updateTaskStatus(task, taskIndex, statusSelect.value));
+    statusField.append(statusLabel, statusSelect);
+    card.append(title, description, assigneeList, createdAt, statusField);
     item.append(card);
     taskList.append(item);
+  });
+
+  for (const column of taskColumns) {
+    const count = tasks.filter((task) => task.status === column.dataset.status).length;
+    column.querySelector(".task-column-count").textContent = String(count);
+    column.querySelector(".column-empty-state").hidden = count > 0 || tasks.length === 0;
   }
 
   taskCount.textContent = String(tasks.length);
   emptyState.hidden = tasks.length > 0;
 }
 
-let tasks = [];
-try {
-  tasks = readTasks();
-  renderTasks();
-} catch (error) {
-  showMessage(error.message, true);
-  submitButton.disabled = true;
-}
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  showMessage("");
-
-  const name = nameInput.value.trim();
-  const description = descriptionInput.value.trim();
-
-  if (!name) {
-    showMessage("課題名を入力してください。", true);
-    nameInput.focus();
+function updateTaskStatus(task, taskIndex, status) {
+  if (!TASK_STATUSES.some((candidate) => candidate.value === status)) {
+    showMessage("進捗状況を更新できませんでした。", true);
+    renderTasks();
     return;
   }
 
-  if (!description) {
-    showMessage("内容を入力してください。", true);
-    descriptionInput.focus();
-    return;
-  }
-
-  const newTask = {
-    name,
-    description,
-    createdAt: new Date().toISOString(),
-  };
-  const updatedTasks = [...tasks, newTask];
+  const updatedTasks = tasks.map((candidate) =>
+    candidate === task ? { ...candidate, status } : candidate
+  );
 
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
   } catch (error) {
-    showMessage("課題を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
+    showMessage("進捗状況を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
+    renderTasks();
     return;
   }
 
   tasks = updatedTasks;
   renderTasks();
-  form.reset();
-  showMessage("課題を登録しました。");
-  nameInput.focus();
-});
+  const label = TASK_STATUSES.find((candidate) => candidate.value === status).label;
+  showMessage(`「${task.name}」を「${label}」に変更しました。該当の一覧へ移動しました。`);
+  document.querySelector(`[data-task-index="${taskIndex}"]`)?.focus();
+}
+
+let tasks = [];
+let assignees = [];
+try {
+  tasks = readTasks();
+  if (isCreatePage) {
+    assignees = readAssignees();
+    renderAssignees();
+  }
+  if (isBoardPage) {
+    renderTasks();
+    if (new URLSearchParams(window.location.search).get("created") === "1") {
+      showMessage("課題を登録しました。");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }
+} catch (error) {
+  showMessage(error.message, true);
+  if (submitButton) {
+    submitButton.disabled = true;
+  }
+  if (addAssigneeButton) {
+    addAssigneeButton.disabled = true;
+  }
+}
+
+function addAssignee() {
+  showMessage("");
+
+  const assignee = assigneeNameInput.value.trim();
+  if (!assignee) {
+    showMessage("担当者名を入力してください。", true);
+    assigneeNameInput.focus();
+    return;
+  }
+
+  if (assignees.includes(assignee)) {
+    showMessage("この担当者は追加済みです。");
+    assigneeNameInput.focus();
+    return;
+  }
+
+  const updatedAssignees = [...assignees, assignee];
+  try {
+    window.localStorage.setItem(ASSIGNEE_STORAGE_KEY, JSON.stringify(updatedAssignees));
+  } catch (error) {
+    showMessage("担当者を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
+    return;
+  }
+
+  assignees = updatedAssignees;
+  renderAssignees();
+  assigneeNameInput.value = "";
+  showMessage(`${assignee}さんを担当者候補に追加しました。`);
+  assigneeNameInput.focus();
+}
+
+if (isCreatePage) {
+  addAssigneeButton.addEventListener("click", addAssignee);
+  assigneeNameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addAssignee();
+    }
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    showMessage("");
+
+    const name = nameInput.value.trim();
+    const description = descriptionInput.value.trim();
+    const selectedAssignees = [...assigneeOptions.querySelectorAll('input[name="assignees"]:checked')]
+      .map((input) => input.value);
+
+    if (!name) {
+      showMessage("課題名を入力してください。", true);
+      nameInput.focus();
+      return;
+    }
+
+    if (!description) {
+      showMessage("内容を入力してください。", true);
+      descriptionInput.focus();
+      return;
+    }
+
+    const newTask = {
+      name,
+      description,
+      assignees: selectedAssignees,
+      status: "not-started",
+      createdAt: new Date().toISOString(),
+    };
+    const updatedTasks = [...tasks, newTask];
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
+    } catch (error) {
+      showMessage("課題を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
+      return;
+    }
+
+    window.location.href = "index.html?created=1";
+  });
+}

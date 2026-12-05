@@ -26,7 +26,8 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -69,6 +70,17 @@ textarea {
   font-weight: 600;
 }
 
+.header-link {
+  color: #5574cc;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.header-link:hover {
+  text-decoration: underline;
+}
+
 .page-content {
   width: min(1120px, calc(100% - 48px));
   margin: 0 auto;
@@ -104,13 +116,6 @@ textarea {
   line-height: 1.8;
 }
 
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-  gap: 24px;
-}
-
 .panel {
   min-width: 0;
   padding: 30px;
@@ -142,6 +147,11 @@ textarea {
   letter-spacing: -0.025em;
 }
 
+.create-panel {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
 .step-badge {
   width: 36px;
   height: 36px;
@@ -168,6 +178,19 @@ textarea {
   font-weight: 680;
 }
 
+.assignee-fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.assignee-fieldset legend {
+  margin-bottom: 9px;
+  color: #35425b;
+  font-size: 13px;
+  font-weight: 680;
+}
+
 .required-mark {
   padding: 3px 6px;
   border-radius: 4px;
@@ -177,8 +200,16 @@ textarea {
   font-weight: 700;
 }
 
+.optional-mark {
+  margin-left: 4px;
+  color: #929db0;
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .field input,
-.field textarea {
+.field textarea,
+.task-status select {
   width: 100%;
   border: 1px solid #dfe5ef;
   border-radius: 9px;
@@ -201,13 +232,19 @@ textarea {
   resize: vertical;
 }
 
+.task-status select {
+  height: 38px;
+  padding: 0 9px;
+}
+
 .field input::placeholder,
 .field textarea::placeholder {
   color: #a7b0c1;
 }
 
 .field input:focus,
-.field textarea:focus {
+.field textarea:focus,
+.task-status select:focus {
   border-color: #6b87e5;
   box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
 }
@@ -218,6 +255,85 @@ textarea {
   color: #99a3b5;
   font-size: 11px;
   text-align: right;
+}
+
+.assignee-entry {
+  display: flex;
+  gap: 9px;
+}
+
+.assignee-entry input {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.add-assignee-button {
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid #dfe5ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #35425b;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 680;
+}
+
+.add-assignee-button:hover:not(:disabled) {
+  background: #edf2ff;
+}
+
+.add-assignee-button:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 25%);
+  outline-offset: 2px;
+}
+
+.add-assignee-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.assignee-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.assignee-empty-state {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed #dfe5ef;
+  border-radius: 9px;
+  color: #929db0;
+  font-size: 12px;
+  text-align: center;
+}
+
+.assignee-options .assignee-option {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 11px;
+  gap: 9px;
+  border: 1px solid #e9edf4;
+  border-radius: 8px;
+  color: #526078;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.assignee-option input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: #4169e1;
+}
+
+.assignee-option:focus-within {
+  border-color: #6b87e5;
+  box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
 }
 
 .form-message {
@@ -291,6 +407,39 @@ textarea {
   font-weight: 750;
 }
 
+.board-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.add-task-link {
+  min-height: 40px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 9px;
+  background: #4169e1;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.add-task-link:hover {
+  transform: translateY(-1px);
+  background: #345bd2;
+}
+
+.add-task-link:focus-visible,
+.header-link:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 35%);
+  outline-offset: 3px;
+}
+
 .storage-note {
   margin: 0 0 20px;
   display: flex;
@@ -308,17 +457,105 @@ textarea {
   box-shadow: 0 0 0 3px #e8f7f1;
 }
 
+.task-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.task-column {
+  --status-color: #b94a48;
+  --status-soft: #fff0ef;
+  --status-surface: #fffafa;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #e9edf4;
+  border-top: 3px solid var(--status-color);
+  border-radius: 10px;
+  background: var(--status-surface);
+}
+
+.task-column[data-status="in-progress"] {
+  --status-color: #866300;
+  --status-soft: #fff4d6;
+  --status-surface: #fffdf6;
+}
+
+.task-column[data-status="completed"] {
+  --status-color: #217a51;
+  --status-soft: #e8f7f1;
+  --status-surface: #f7fcf9;
+}
+
+.completed-column {
+  margin-top: 18px;
+}
+
+.completed-column .task-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.task-column-heading {
+  min-height: 30px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.task-column-heading h3 {
+  margin: 0;
+  color: var(--status-color);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.task-column-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--status-soft);
+  color: var(--status-color);
+  font-size: 10px;
+  font-weight: 750;
+}
+
 .task-list {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
   list-style: none;
 }
 
+.task-list > li,
 .task-card {
-  padding: 16px 17px;
+  min-width: 0;
+}
+
+.column-empty-state {
+  margin: 0;
+  padding: 16px 4px;
+  color: #929db0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.column-empty-state[hidden],
+.assignee-empty-state[hidden] {
+  display: none;
+}
+
+.task-card {
+  padding: 13px;
   border: 1px solid #e9edf4;
+  border-left: 3px solid var(--status-color);
   border-radius: 10px;
   background: #fcfdff;
   animation: appear 180ms ease-out;
@@ -340,6 +577,33 @@ textarea {
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.task-card .task-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-card .task-assignees {
+  margin-top: 8px;
+  color: #52658a;
+  font-weight: 650;
+}
+
+.task-card .task-created-at {
+  margin-top: 6px;
+  color: #929db0;
+  font-size: 11px;
+}
+
+.task-status {
+  margin-top: 12px;
+  display: grid;
+  gap: 5px;
+  color: #758199;
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .empty-state {
@@ -394,9 +658,12 @@ textarea {
     padding: 46px 0 56px;
   }
 
-  .workspace {
+  .task-board {
     grid-template-columns: 1fr;
-    gap: 16px;
+  }
+
+  .completed-column .task-list {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -412,6 +679,17 @@ textarea {
 
   .panel {
     padding: 23px 20px;
+  }
+
+  .board-panel .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .board-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .intro {
