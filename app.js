@@ -12,10 +12,17 @@ const taskDateFormatter = new Intl.DateTimeFormat("ja-JP", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const taskDeadlineFormatter = new Intl.DateTimeFormat("ja-JP", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "UTC",
+});
 
 const form = document.querySelector("#task-form");
 const nameInput = document.querySelector("#task-name");
 const descriptionInput = document.querySelector("#task-description");
+const deadlineInput = document.querySelector("#task-deadline");
 const assigneeNameInput = document.querySelector("#assignee-name");
 const addAssigneeButton = document.querySelector("#add-assignee-button");
 const assigneeOptions = document.querySelector("#assignee-options");
@@ -27,6 +34,44 @@ const emptyState = document.querySelector("#empty-state");
 const taskColumns = [...document.querySelectorAll(".task-column")];
 const isCreatePage = form !== null;
 const isBoardPage = taskColumns.length > 0;
+
+function isValidDateOnly(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(timestamp) &&
+    new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
+function getLocalDateString(date = new Date()) {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getDeadlineStatus(deadline, status) {
+  if (!deadline || status === "completed") {
+    return null;
+  }
+
+  const deadlineDay = Date.parse(`${deadline}T00:00:00.000Z`) / 86400000;
+  const todayDay = Date.parse(`${getLocalDateString()}T00:00:00.000Z`) / 86400000;
+  const daysRemaining = deadlineDay - todayDay;
+
+  if (daysRemaining < 0) {
+    return { label: "期限切れ", className: "deadline-status deadline-status--overdue" };
+  }
+  if (daysRemaining === 0) {
+    return { label: "本日締切", className: "deadline-status deadline-status--today" };
+  }
+  if (daysRemaining === 1) {
+    return { label: "明日締切", className: "deadline-status deadline-status--tomorrow" };
+  }
+  return null;
+}
 
 function readTasks() {
   const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -47,6 +92,7 @@ function readTasks() {
     typeof task.description === "string" &&
     typeof task.createdAt === "string" &&
     !Number.isNaN(Date.parse(task.createdAt)) &&
+    (task.deadline === undefined || isValidDateOnly(task.deadline)) &&
     (task.assignees === undefined ||
       (Array.isArray(task.assignees) &&
         task.assignees.every((assignee) => typeof assignee === "string"))) &&
@@ -133,6 +179,7 @@ function renderTasks() {
     const title = document.createElement("h3");
     const description = document.createElement("p");
     const assigneeList = document.createElement("p");
+    const deadline = task.deadline ? document.createElement("p") : null;
     const createdAt = document.createElement("p");
     const statusField = document.createElement("label");
     const statusLabel = document.createElement("span");
@@ -147,6 +194,20 @@ function renderTasks() {
     assigneeList.textContent = task.assignees.length
       ? `担当者: ${task.assignees.join("、")}`
       : "担当者: 未設定";
+    if (deadline) {
+      deadline.className = "task-deadline";
+      deadline.append(document.createTextNode(
+        `締切日: ${taskDeadlineFormatter.format(new Date(`${task.deadline}T00:00:00.000Z`))}`
+      ));
+
+      const deadlineStatus = getDeadlineStatus(task.deadline, task.status);
+      if (deadlineStatus) {
+        const statusBadge = document.createElement("span");
+        statusBadge.className = deadlineStatus.className;
+        statusBadge.textContent = deadlineStatus.label;
+        deadline.append(statusBadge);
+      }
+    }
     createdAt.className = "task-created-at";
     createdAt.textContent = `追加日時: ${taskDateFormatter.format(new Date(task.createdAt))}`;
     statusField.className = "task-status";
@@ -163,7 +224,11 @@ function renderTasks() {
 
     statusSelect.addEventListener("change", () => updateTaskStatus(task, taskIndex, statusSelect.value));
     statusField.append(statusLabel, statusSelect);
-    card.append(title, description, assigneeList, createdAt, statusField);
+    card.append(title, description, assigneeList);
+    if (deadline) {
+      card.append(deadline);
+    }
+    card.append(createdAt, statusField);
     item.append(card);
     taskList.append(item);
   });
@@ -275,6 +340,7 @@ if (isCreatePage) {
 
     const name = nameInput.value.trim();
     const description = descriptionInput.value.trim();
+    const deadline = deadlineInput.value;
     const selectedAssignees = [...assigneeOptions.querySelectorAll('input[name="assignees"]:checked')]
       .map((input) => input.value);
 
@@ -293,6 +359,7 @@ if (isCreatePage) {
     const newTask = {
       name,
       description,
+      ...(deadline ? { deadline } : {}),
       assignees: selectedAssignees,
       status: "not-started",
       createdAt: new Date().toISOString(),

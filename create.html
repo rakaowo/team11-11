@@ -21,7 +21,7 @@
       <section class="intro" aria-labelledby="page-title">
         <p class="eyebrow">NEW TASK</p>
         <h1 id="page-title">課題を追加する</h1>
-        <p class="intro-copy">課題の情報と担当者を入力してください。</p>
+        <p class="intro-copy">課題の情報、締切日、担当者を入力してください。</p>
       </section>
 
       <section class="panel form-panel create-panel" aria-labelledby="form-title">
@@ -57,6 +57,12 @@
               required
             ></textarea>
             <span class="field-hint">2,000文字まで入力できます</span>
+          </div>
+
+          <div class="field">
+            <label for="task-deadline">締切日 <span class="optional-mark">任意</span></label>
+            <input id="task-deadline" name="taskDeadline" type="date">
+            <span class="field-hint">未完了の課題は、当日・翌日・期限切れが一覧でわかります</span>
           </div>
 
           <div class="field">

@@ -591,6 +591,35 @@ select {
   font-weight: 650;
 }
 
+.task-card .task-deadline {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #526078;
+  font-weight: 650;
+}
+
+.deadline-status {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.6;
+}
+
+.deadline-status--today,
+.deadline-status--overdue {
+  background: #fff0ef;
+  color: #b63832;
+}
+
+.deadline-status--tomorrow {
+  background: #fff4d6;
+  color: #866300;
+}
+
 .task-card .task-created-at {
   margin-top: 6px;
   color: #929db0;
