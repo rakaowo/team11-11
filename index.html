@@ -45,6 +45,19 @@
         </p>
         <p id="board-message" class="form-message board-message" role="status" aria-live="polite" aria-atomic="true"></p>
 
+        <div class="task-search" role="search" aria-label="課題を検索">
+          <div class="search-field">
+            <label for="task-search-name">課題名</label>
+            <input id="task-search-name" type="search" placeholder="課題名で検索" autocomplete="off">
+          </div>
+          <div class="search-field">
+            <label for="task-search-assignee">担当者名</label>
+            <input id="task-search-assignee" type="search" placeholder="担当者名で検索" autocomplete="off">
+          </div>
+          <button id="clear-task-search" class="clear-search-button" type="button">クリア</button>
+        </div>
+        <p id="search-result" class="search-result" aria-live="polite"></p>
+
         <div class="task-board" role="region" aria-label="進捗状況ごとの課題一覧">
           <section class="task-column" data-status="not-started" aria-labelledby="not-started-title">
             <div class="task-column-heading">
