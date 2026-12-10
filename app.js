@@ -32,6 +32,8 @@ const submitButton = document.querySelector("#submit-button");
 const deleteTaskButton = document.querySelector("#delete-task-button");
 const message = document.querySelector("#form-message, #board-message");
 const taskCount = document.querySelector("#task-count");
+const completionRate = document.querySelector("#completion-rate");
+const completionProgress = document.querySelector("#completion-progress");
 const emptyState = document.querySelector("#empty-state");
 const taskColumns = [...document.querySelectorAll(".task-column")];
 const taskSearchName = document.querySelector("#task-search-name");
@@ -318,15 +320,20 @@ function renderTasks() {
     column.querySelector(".task-list").replaceChildren();
   }
 
-  const nameQuery = taskSearchName?.value.trim().toLocaleLowerCase("ja-JP") ?? "";
-  const assigneeQuery = taskSearchAssignee?.value.trim().toLocaleLowerCase("ja-JP") ?? "";
+  const taskNames = [...new Set(tasks.map((task) => task.name))];
+  const assigneeNames = [...new Set([
+    ...assignees,
+    ...tasks.flatMap((task) => task.assignees),
+  ])].sort((a, b) => a.localeCompare(b, "ja-JP"));
+  updateSearchOptions(taskSearchName, taskNames, "すべての課題");
+  updateSearchOptions(taskSearchAssignee, assigneeNames, "すべての担当者");
+
+  const nameQuery = taskSearchName?.value ?? "";
+  const assigneeQuery = taskSearchAssignee?.value ?? "";
   const filteredTasks = tasks.filter((task) => {
-    const nameMatches = !nameQuery ||
-      task.name.toLocaleLowerCase("ja-JP").includes(nameQuery);
+    const nameMatches = !nameQuery || task.name === nameQuery;
     const assigneeMatches = !assigneeQuery ||
-      task.assignees.some((assignee) =>
-        assignee.toLocaleLowerCase("ja-JP").includes(assigneeQuery)
-      );
+      task.assignees.includes(assigneeQuery);
     return nameMatches && assigneeMatches;
   });
 
@@ -429,6 +436,11 @@ function renderTasks() {
     "aria-label",
     isSearchActive ? `検索結果 ${filteredTasks.length} 件、登録済み課題 ${tasks.length} 件` : `登録済み課題数 ${tasks.length}`
   );
+  const completedCount = tasks.filter((task) => task.status === "completed").length;
+  const percentage = tasks.length === 0 ? 0 : Math.round((completedCount / tasks.length) * 100);
+  completionRate.textContent = `${percentage}%`;
+  completionProgress.value = percentage;
+
   if (searchResult) {
     searchResult.textContent = isSearchActive
       ? `${filteredTasks.length}件が一致しました`
@@ -446,6 +458,27 @@ function renderTasks() {
   } else {
     emptyState.hidden = true;
   }
+}
+
+function updateSearchOptions(select, values, placeholder) {
+  if (!select) {
+    return;
+  }
+
+  const selectedValue = select.value;
+  const placeholderOption = document.createElement("option");
+  placeholderOption.value = "";
+  placeholderOption.textContent = placeholder;
+  select.replaceChildren(placeholderOption);
+
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.append(option);
+  }
+
+  select.value = values.includes(selectedValue) ? selectedValue : "";
 }
 
 function updateTaskStatus(task, taskIndex, status) {
@@ -531,9 +564,10 @@ try {
     }
   }
   if (isBoardPage) {
+    assignees = readAssignees();
     renderTasks();
-    taskSearchName.addEventListener("input", renderTasks);
-    taskSearchAssignee.addEventListener("input", renderTasks);
+    taskSearchName.addEventListener("change", renderTasks);
+    taskSearchAssignee.addEventListener("change", renderTasks);
     clearTaskSearch.addEventListener("click", () => {
       taskSearchName.value = "";
       taskSearchAssignee.value = "";
