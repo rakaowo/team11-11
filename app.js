@@ -23,11 +23,13 @@ const form = document.querySelector("#task-form");
 const nameInput = document.querySelector("#task-name");
 const descriptionInput = document.querySelector("#task-description");
 const deadlineInput = document.querySelector("#task-deadline");
+const statusInput = document.querySelector("#task-status");
 const assigneeNameInput = document.querySelector("#assignee-name");
 const addAssigneeButton = document.querySelector("#add-assignee-button");
 const assigneeOptions = document.querySelector("#assignee-options");
 const assigneeEmptyState = document.querySelector("#assignee-empty-state");
 const submitButton = document.querySelector("#submit-button");
+const deleteTaskButton = document.querySelector("#delete-task-button");
 const message = document.querySelector("#form-message, #board-message");
 const taskCount = document.querySelector("#task-count");
 const emptyState = document.querySelector("#empty-state");
@@ -37,7 +39,14 @@ const taskSearchAssignee = document.querySelector("#task-search-assignee");
 const clearTaskSearch = document.querySelector("#clear-task-search");
 const searchResult = document.querySelector("#search-result");
 const taskTemplate = document.querySelector("#task-template");
-const isCreatePage = form !== null;
+const deleteConfirmDialog = document.querySelector("#delete-confirm-dialog");
+const deleteDialogDescription = document.querySelector("#delete-dialog-description");
+const cancelDeleteButton = document.querySelector("#cancel-delete-button");
+const confirmDeleteButton = document.querySelector("#confirm-delete-button");
+
+const isEditPage = form?.dataset.formMode === "edit";
+const isCreatePage = form !== null && !isEditPage;
+const isFormPage = form !== null;
 const isBoardPage = taskColumns.length > 0;
 
 const TASK_TEMPLATES = {
@@ -58,6 +67,20 @@ const TASK_TEMPLATES = {
     description: "作成対象:\n記載内容:\n対象読者:\n公開・共有方法:",
   },
 };
+
+// 課題を一意に識別する ID を生成する
+function createTaskId(usedIds = new Set()) {
+  let candidate = "";
+  do {
+    if (typeof window.crypto?.randomUUID === "function") {
+      candidate = window.crypto.randomUUID();
+    } else {
+      candidate = `task-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  } while (!candidate || usedIds.has(candidate));
+  usedIds.add(candidate);
+  return candidate;
+}
 
 function isValidDateOnly(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -103,15 +126,16 @@ function readTasks() {
     return [];
   }
 
-  let tasks;
+  let savedTasks;
   try {
-    tasks = JSON.parse(saved);
+    savedTasks = JSON.parse(saved);
   } catch (error) {
     throw new Error("保存済みの課題データを読み取れません。ブラウザーの保存データを確認してください。", { cause: error });
   }
 
-  if (!Array.isArray(tasks) || !tasks.every((task) =>
+  if (!Array.isArray(savedTasks) || !savedTasks.every((task) =>
     task &&
+    (task.id === undefined || (typeof task.id === "string" && task.id.trim().length > 0)) &&
     typeof task.name === "string" &&
     typeof task.description === "string" &&
     typeof task.createdAt === "string" &&
@@ -126,11 +150,35 @@ function readTasks() {
     throw new Error("保存済みの課題データの形式が正しくありません。");
   }
 
-  return tasks.map((task) => ({
-    ...task,
-    assignees: task.assignees ?? [],
-    status: task.status ?? "not-started",
-  }));
+  const usedIds = new Set();
+  let needsPersist = false;
+  const normalizedTasks = savedTasks.map((task) => {
+    let taskId = typeof task.id === "string" ? task.id.trim() : "";
+    if (!taskId || usedIds.has(taskId)) {
+      taskId = createTaskId(usedIds);
+      needsPersist = true;
+    } else {
+      usedIds.add(taskId);
+    }
+
+    return {
+      ...task,
+      id: taskId,
+      assignees: task.assignees ?? [],
+      status: task.status ?? "not-started",
+    };
+  });
+
+  // 過去の id 未付与データに安定した id を永続化して編集・削除で参照できるようにする
+  if (needsPersist) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizedTasks));
+    } catch {
+      // 保存領域不足時はメモリ上の正規化データで表示を継続する
+    }
+  }
+
+  return normalizedTasks;
 }
 
 function readAssignees() {
@@ -161,15 +209,20 @@ function readAssignees() {
 }
 
 function showMessage(text, isError = false) {
+  if (!message) {
+    return;
+  }
   message.textContent = text;
   message.classList.toggle("is-error", isError);
 }
 
-function renderAssignees() {
-  const selectedAssignees = new Set(
-    [...assigneeOptions.querySelectorAll('input[name="assignees"]:checked')]
-      .map((input) => input.value)
-  );
+function renderAssignees(initialSelected = null) {
+  const selectedAssignees = initialSelected !== null
+    ? new Set(initialSelected)
+    : new Set(
+        [...assigneeOptions.querySelectorAll('input[name="assignees"]:checked')]
+          .map((input) => input.value)
+      );
   assigneeOptions.replaceChildren();
 
   for (const assignee of assignees) {
@@ -190,6 +243,76 @@ function renderAssignees() {
   assigneeEmptyState.hidden = assignees.length > 0;
 }
 
+let tasks = [];
+let assignees = [];
+let editingTask = null;
+let pendingDeleteTask = null;
+let deleteDialogTrigger = null;
+
+// 削除確認ダイアログを開き、対象課題を表示する
+function openDeleteDialog(task, triggerElement = null) {
+  if (!deleteConfirmDialog || !task) {
+    return;
+  }
+  pendingDeleteTask = task;
+  deleteDialogTrigger = triggerElement;
+  if (deleteDialogDescription) {
+    deleteDialogDescription.textContent = `「${task.name}」を削除します。この操作は取り消せません。`;
+  }
+  if (typeof deleteConfirmDialog.showModal === "function") {
+    deleteConfirmDialog.showModal();
+  } else {
+    deleteConfirmDialog.open = true;
+  }
+  cancelDeleteButton?.focus();
+}
+
+// 削除確認ダイアログを閉じ、必要に応じて元のボタンへフォーカスを戻す
+function closeDeleteDialog({ restoreFocus = true } = {}) {
+  const trigger = deleteDialogTrigger;
+  pendingDeleteTask = null;
+  deleteDialogTrigger = null;
+  if (deleteConfirmDialog?.open) {
+    if (typeof deleteConfirmDialog.close === "function") {
+      deleteConfirmDialog.close();
+    } else {
+      deleteConfirmDialog.open = false;
+    }
+  }
+  if (restoreFocus && trigger) {
+    trigger.focus();
+  }
+}
+
+// 削除確認ダイアログで確定された課題を削除する
+function confirmDeleteTask() {
+  if (!pendingDeleteTask) {
+    return;
+  }
+
+  const targetTask = pendingDeleteTask;
+  const updatedTasks = tasks.filter((candidate) => candidate.id !== targetTask.id);
+
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
+  } catch {
+    closeDeleteDialog();
+    showMessage("課題を削除できませんでした。ブラウザーの保存領域を確認してください。", true);
+    return;
+  }
+
+  tasks = updatedTasks;
+  closeDeleteDialog({ restoreFocus: false });
+
+  if (isEditPage) {
+    window.location.href = "index.html?deleted=1";
+    return;
+  }
+
+  renderTasks();
+  showMessage(`「${targetTask.name}」を削除しました。`);
+}
+
 function renderTasks() {
   for (const column of taskColumns) {
     column.querySelector(".task-list").replaceChildren();
@@ -208,7 +331,7 @@ function renderTasks() {
   });
 
   filteredTasks.forEach((task) => {
-    const taskIndex = tasks.findIndex((candidate) => candidate === task);
+    const taskIndex = tasks.findIndex((candidate) => candidate.id === task.id);
     const column = taskColumns.find((candidate) => candidate.dataset.status === task.status);
     const taskList = column.querySelector(".task-list");
     const item = document.createElement("li");
@@ -221,6 +344,9 @@ function renderTasks() {
     const statusField = document.createElement("label");
     const statusLabel = document.createElement("span");
     const statusSelect = document.createElement("select");
+    const actions = document.createElement("div");
+    const editLink = document.createElement("a");
+    const deleteButton = document.createElement("button");
 
     card.className = "task-card";
     title.textContent = task.name;
@@ -250,6 +376,7 @@ function renderTasks() {
     statusField.className = "task-status";
     statusLabel.textContent = "進捗状況";
     statusSelect.dataset.taskIndex = String(taskIndex);
+    statusSelect.dataset.taskId = task.id;
 
     for (const status of TASK_STATUSES) {
       const option = document.createElement("option");
@@ -261,11 +388,26 @@ function renderTasks() {
 
     statusSelect.addEventListener("change", () => updateTaskStatus(task, taskIndex, statusSelect.value));
     statusField.append(statusLabel, statusSelect);
+
+    actions.className = "task-actions";
+    editLink.className = "task-edit-link";
+    editLink.href = `edit.html?id=${encodeURIComponent(task.id)}`;
+    editLink.textContent = "編集";
+    editLink.setAttribute("aria-label", `「${task.name}」を編集`);
+
+    deleteButton.className = "task-delete-button";
+    deleteButton.type = "button";
+    deleteButton.textContent = "削除";
+    deleteButton.setAttribute("aria-label", `「${task.name}」を削除`);
+    deleteButton.addEventListener("click", () => openDeleteDialog(task, deleteButton));
+
+    actions.append(editLink, deleteButton);
+
     card.append(title, description, assigneeList);
     if (deadline) {
       card.append(deadline);
     }
-    card.append(createdAt, statusField);
+    card.append(createdAt, statusField, actions);
     item.append(card);
     taskList.append(item);
   });
@@ -314,12 +456,12 @@ function updateTaskStatus(task, taskIndex, status) {
   }
 
   const updatedTasks = tasks.map((candidate) =>
-    candidate === task ? { ...candidate, status } : candidate
+    candidate.id === task.id ? { ...candidate, status } : candidate
   );
 
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
-  } catch (error) {
+  } catch {
     showMessage("進捗状況を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
     renderTasks();
     return;
@@ -329,16 +471,64 @@ function updateTaskStatus(task, taskIndex, status) {
   renderTasks();
   const label = TASK_STATUSES.find((candidate) => candidate.value === status).label;
   showMessage(`「${task.name}」を「${label}」に変更しました。該当の一覧へ移動しました。`);
-  document.querySelector(`[data-task-index="${taskIndex}"]`)?.focus();
+  document.querySelector(`[data-task-id="${task.id}"], [data-task-index="${taskIndex}"]`)?.focus();
 }
 
-let tasks = [];
-let assignees = [];
+// 対象課題が見つからない場合やデータ破損時にフォーム操作を無効化する
+function disableFormControls() {
+  for (const control of [
+    nameInput,
+    descriptionInput,
+    deadlineInput,
+    statusInput,
+    assigneeNameInput,
+    addAssigneeButton,
+    submitButton,
+    deleteTaskButton,
+  ]) {
+    if (control) {
+      control.disabled = true;
+    }
+  }
+}
+
 try {
   tasks = readTasks();
-  if (isCreatePage) {
+  if (isFormPage) {
     assignees = readAssignees();
-    renderAssignees();
+    if (isEditPage) {
+      const editTaskId = new URLSearchParams(window.location.search).get("id");
+      editingTask = editTaskId
+        ? tasks.find((candidate) => candidate.id === editTaskId) ?? null
+        : null;
+
+      if (!editingTask) {
+        renderAssignees();
+        disableFormControls();
+        showMessage("指定された課題が見つかりません。課題一覧から選択してください。", true);
+      } else {
+        const initialSelectedAssignees = [];
+        for (const existingAssignee of editingTask.assignees) {
+          const normalizedAssignee = existingAssignee.trim();
+          if (!normalizedAssignee) {
+            continue;
+          }
+          initialSelectedAssignees.push(normalizedAssignee);
+          if (!assignees.includes(normalizedAssignee)) {
+            assignees.push(normalizedAssignee);
+          }
+        }
+        renderAssignees(initialSelectedAssignees);
+        nameInput.value = editingTask.name;
+        descriptionInput.value = editingTask.description;
+        deadlineInput.value = editingTask.deadline ?? "";
+        if (statusInput) {
+          statusInput.value = editingTask.status;
+        }
+      }
+    } else {
+      renderAssignees();
+    }
   }
   if (isBoardPage) {
     renderTasks();
@@ -350,19 +540,22 @@ try {
       renderTasks();
       taskSearchName.focus();
     });
-    if (new URLSearchParams(window.location.search).get("created") === "1") {
+
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("created") === "1") {
       showMessage("課題を登録しました。");
+      window.history.replaceState(null, "", window.location.pathname);
+    } else if (searchParams.get("updated") === "1") {
+      showMessage("課題を更新しました。");
+      window.history.replaceState(null, "", window.location.pathname);
+    } else if (searchParams.get("deleted") === "1") {
+      showMessage("課題を削除しました。");
       window.history.replaceState(null, "", window.location.pathname);
     }
   }
 } catch (error) {
   showMessage(error.message, true);
-  if (submitButton) {
-    submitButton.disabled = true;
-  }
-  if (addAssigneeButton) {
-    addAssigneeButton.disabled = true;
-  }
+  disableFormControls();
 }
 
 function addAssignee() {
@@ -384,7 +577,7 @@ function addAssignee() {
   const updatedAssignees = [...assignees, assignee];
   try {
     window.localStorage.setItem(ASSIGNEE_STORAGE_KEY, JSON.stringify(updatedAssignees));
-  } catch (error) {
+  } catch {
     showMessage("担当者を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
     return;
   }
@@ -396,7 +589,20 @@ function addAssignee() {
   assigneeNameInput.focus();
 }
 
-if (isCreatePage) {
+if (deleteConfirmDialog) {
+  cancelDeleteButton?.addEventListener("click", () => closeDeleteDialog());
+  confirmDeleteButton?.addEventListener("click", confirmDeleteTask);
+  deleteConfirmDialog.addEventListener("click", (event) => {
+    if (event.target === deleteConfirmDialog) {
+      closeDeleteDialog();
+    }
+  });
+  deleteConfirmDialog.addEventListener("close", () => {
+    pendingDeleteTask = null;
+  });
+}
+
+if (isCreatePage && taskTemplate) {
   taskTemplate.addEventListener("change", () => {
     const template = TASK_TEMPLATES[taskTemplate.value];
     if (!template) {
@@ -407,7 +613,9 @@ if (isCreatePage) {
     showMessage("テンプレートを入力欄に反映しました。必要に応じて内容を編集できます。");
     nameInput.focus();
   });
+}
 
+if (isFormPage) {
   addAssigneeButton.addEventListener("click", addAssignee);
   assigneeNameInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -416,8 +624,19 @@ if (isCreatePage) {
     }
   });
 
+  if (isEditPage && deleteTaskButton) {
+    deleteTaskButton.addEventListener("click", () => {
+      if (editingTask) {
+        openDeleteDialog(editingTask, deleteTaskButton);
+      }
+    });
+  }
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (isEditPage && !editingTask) {
+      return;
+    }
     showMessage("");
 
     const name = nameInput.value.trim();
@@ -438,7 +657,47 @@ if (isCreatePage) {
       return;
     }
 
+    if (deadline && !isValidDateOnly(deadline)) {
+      showMessage("締切日の形式が正しくありません。", true);
+      deadlineInput.focus();
+      return;
+    }
+
+    if (isEditPage) {
+      const selectedStatus = statusInput ? statusInput.value : editingTask.status;
+      if (!TASK_STATUSES.some((candidate) => candidate.value === selectedStatus)) {
+        showMessage("進捗状況を選択してください。", true);
+        statusInput?.focus();
+        return;
+      }
+
+      const updatedTask = {
+        id: editingTask.id,
+        name,
+        description,
+        ...(deadline ? { deadline } : {}),
+        assignees: selectedAssignees,
+        status: selectedStatus,
+        createdAt: editingTask.createdAt,
+      };
+      const updatedTasks = tasks.map((candidate) =>
+        candidate.id === editingTask.id ? updatedTask : candidate
+      );
+
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
+      } catch {
+        showMessage("課題を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
+        return;
+      }
+
+      window.location.href = "index.html?updated=1";
+      return;
+    }
+
+    const usedIds = new Set(tasks.map((candidate) => candidate.id));
     const newTask = {
+      id: createTaskId(usedIds),
       name,
       description,
       ...(deadline ? { deadline } : {}),
@@ -450,7 +709,7 @@ if (isCreatePage) {
 
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
-    } catch (error) {
+    } catch {
       showMessage("課題を保存できませんでした。ブラウザーの保存領域を確認してください。", true);
       return;
     }

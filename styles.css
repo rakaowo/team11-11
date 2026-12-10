@@ -209,6 +209,7 @@ select {
 
 .field input,
 .field textarea,
+.field select,
 .task-status select {
   width: 100%;
   border: 1px solid #dfe5ef;
@@ -220,7 +221,8 @@ select {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.field input {
+.field input,
+.field select {
   height: 46px;
   padding: 0 13px;
 }
@@ -244,6 +246,7 @@ select {
 
 .field input:focus,
 .field textarea:focus,
+.field select:focus,
 .task-status select:focus {
   border-color: #6b87e5;
   box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
@@ -384,6 +387,40 @@ select {
 .button-arrow {
   font-size: 17px;
   line-height: 1;
+}
+
+.form-actions {
+  display: grid;
+  gap: 11px;
+}
+
+.delete-task-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #f0cbc8;
+  border-radius: 9px;
+  background: #fff;
+  color: #b63832;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.delete-task-button:hover:not(:disabled) {
+  border-color: #e4aba7;
+  background: #fff0ef;
+}
+
+.delete-task-button:focus-visible {
+  outline: 3px solid rgb(200 78 72 / 28%);
+  outline-offset: 2px;
+}
+
+.delete-task-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
 }
 
 .list-panel {
@@ -715,6 +752,146 @@ select {
   color: #758199;
   font-size: 11px;
   font-weight: 650;
+}
+
+.task-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #eef1f7;
+}
+
+.task-edit-link,
+.task-delete-button {
+  min-height: 34px;
+  padding: 0 12px;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.task-edit-link {
+  border: 1px solid #dfe5ef;
+  background: #fff;
+  color: #35425b;
+}
+
+.task-edit-link:hover {
+  border-color: #c9d6f8;
+  background: #edf2ff;
+  color: #345bd2;
+}
+
+.task-edit-link:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 28%);
+  outline-offset: 2px;
+}
+
+.task-delete-button {
+  border: 1px solid #f0cbc8;
+  background: #fff;
+  color: #b63832;
+}
+
+.task-delete-button:hover {
+  border-color: #e4aba7;
+  background: #fff0ef;
+}
+
+.task-delete-button:focus-visible {
+  outline: 3px solid rgb(200 78 72 / 28%);
+  outline-offset: 2px;
+}
+
+.confirm-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 0;
+  border: 1px solid #e9edf4;
+  border-radius: 16px;
+  background: #fff;
+  color: #17233c;
+  box-shadow: 0 20px 48px rgb(23 35 60 / 18%);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(23 35 60 / 42%);
+  backdrop-filter: blur(2px);
+}
+
+.confirm-dialog-body {
+  padding: 24px;
+}
+
+.confirm-dialog-title {
+  margin: 0 0 8px;
+  color: #17233c;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.confirm-dialog-copy {
+  margin: 0 0 20px;
+  color: #526078;
+  font-size: 13px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-cancel-button,
+.dialog-delete-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.dialog-cancel-button {
+  border: 1px solid #dfe5ef;
+  background: #fff;
+  color: #35425b;
+}
+
+.dialog-cancel-button:hover {
+  background: #f4f6fb;
+}
+
+.dialog-cancel-button:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 28%);
+  outline-offset: 2px;
+}
+
+.dialog-delete-button {
+  border: 0;
+  background: #c84e48;
+  color: #fff;
+}
+
+.dialog-delete-button:hover {
+  background: #b23e38;
+}
+
+.dialog-delete-button:focus-visible {
+  outline: 3px solid rgb(200 78 72 / 35%);
+  outline-offset: 2px;
 }
 
 .empty-state {
