@@ -32,8 +32,32 @@ const message = document.querySelector("#form-message, #board-message");
 const taskCount = document.querySelector("#task-count");
 const emptyState = document.querySelector("#empty-state");
 const taskColumns = [...document.querySelectorAll(".task-column")];
+const taskSearchName = document.querySelector("#task-search-name");
+const taskSearchAssignee = document.querySelector("#task-search-assignee");
+const clearTaskSearch = document.querySelector("#clear-task-search");
+const searchResult = document.querySelector("#search-result");
+const taskTemplate = document.querySelector("#task-template");
 const isCreatePage = form !== null;
 const isBoardPage = taskColumns.length > 0;
+
+const TASK_TEMPLATES = {
+  feature: {
+    name: "新機能を追加する",
+    description: "目的:\n対象範囲:\n実装内容:\n完了条件:",
+  },
+  bugfix: {
+    name: "不具合を修正する",
+    description: "再現手順:\n期待する動作:\n発生している問題:\n確認方法:",
+  },
+  review: {
+    name: "レビュー対応を行う",
+    description: "対象:\n指摘内容:\n対応方針:\n確認事項:",
+  },
+  document: {
+    name: "ドキュメントを作成する",
+    description: "作成対象:\n記載内容:\n対象読者:\n公開・共有方法:",
+  },
+};
 
 function isValidDateOnly(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -171,7 +195,20 @@ function renderTasks() {
     column.querySelector(".task-list").replaceChildren();
   }
 
-  tasks.forEach((task, taskIndex) => {
+  const nameQuery = taskSearchName?.value.trim().toLocaleLowerCase("ja-JP") ?? "";
+  const assigneeQuery = taskSearchAssignee?.value.trim().toLocaleLowerCase("ja-JP") ?? "";
+  const filteredTasks = tasks.filter((task) => {
+    const nameMatches = !nameQuery ||
+      task.name.toLocaleLowerCase("ja-JP").includes(nameQuery);
+    const assigneeMatches = !assigneeQuery ||
+      task.assignees.some((assignee) =>
+        assignee.toLocaleLowerCase("ja-JP").includes(assigneeQuery)
+      );
+    return nameMatches && assigneeMatches;
+  });
+
+  filteredTasks.forEach((task) => {
+    const taskIndex = tasks.findIndex((candidate) => candidate === task);
     const column = taskColumns.find((candidate) => candidate.dataset.status === task.status);
     const taskList = column.querySelector(".task-list");
     const item = document.createElement("li");
@@ -234,13 +271,39 @@ function renderTasks() {
   });
 
   for (const column of taskColumns) {
-    const count = tasks.filter((task) => task.status === column.dataset.status).length;
+    const count = filteredTasks.filter((task) => task.status === column.dataset.status).length;
     column.querySelector(".task-column-count").textContent = String(count);
-    column.querySelector(".column-empty-state").hidden = count > 0 || tasks.length === 0;
+    const isSearchActive = Boolean(nameQuery || assigneeQuery);
+    const emptyStateElement = column.querySelector(".column-empty-state");
+    emptyStateElement.hidden = count > 0 || (tasks.length === 0 && !isSearchActive);
+    emptyStateElement.textContent = isSearchActive
+      ? "該当する課題はありません"
+      : "課題はありません";
   }
 
-  taskCount.textContent = String(tasks.length);
-  emptyState.hidden = tasks.length > 0;
+  const isSearchActive = Boolean(nameQuery || assigneeQuery);
+  taskCount.textContent = isSearchActive ? `${filteredTasks.length}/${tasks.length}` : String(tasks.length);
+  taskCount.setAttribute(
+    "aria-label",
+    isSearchActive ? `検索結果 ${filteredTasks.length} 件、登録済み課題 ${tasks.length} 件` : `登録済み課題数 ${tasks.length}`
+  );
+  if (searchResult) {
+    searchResult.textContent = isSearchActive
+      ? `${filteredTasks.length}件が一致しました`
+      : "";
+  }
+
+  if (tasks.length === 0) {
+    emptyState.hidden = false;
+    emptyState.querySelector("span:last-child").innerHTML =
+      "登録された課題はまだありません。<br>「課題を追加」から最初の課題を登録しましょう。";
+  } else if (isSearchActive && filteredTasks.length === 0) {
+    emptyState.hidden = false;
+    emptyState.querySelector("span:last-child").textContent =
+      "検索条件に一致する課題はありません。";
+  } else {
+    emptyState.hidden = true;
+  }
 }
 
 function updateTaskStatus(task, taskIndex, status) {
@@ -279,6 +342,14 @@ try {
   }
   if (isBoardPage) {
     renderTasks();
+    taskSearchName.addEventListener("input", renderTasks);
+    taskSearchAssignee.addEventListener("input", renderTasks);
+    clearTaskSearch.addEventListener("click", () => {
+      taskSearchName.value = "";
+      taskSearchAssignee.value = "";
+      renderTasks();
+      taskSearchName.focus();
+    });
     if (new URLSearchParams(window.location.search).get("created") === "1") {
       showMessage("課題を登録しました。");
       window.history.replaceState(null, "", window.location.pathname);
@@ -326,6 +397,17 @@ function addAssignee() {
 }
 
 if (isCreatePage) {
+  taskTemplate.addEventListener("change", () => {
+    const template = TASK_TEMPLATES[taskTemplate.value];
+    if (!template) {
+      return;
+    }
+    nameInput.value = template.name;
+    descriptionInput.value = template.description;
+    showMessage("テンプレートを入力欄に反映しました。必要に応じて内容を編集できます。");
+    nameInput.focus();
+  });
+
   addAssigneeButton.addEventListener("click", addAssignee);
   assigneeNameInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

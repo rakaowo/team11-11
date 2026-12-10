@@ -33,6 +33,18 @@
         </div>
 
         <form id="task-form" novalidate>
+          <div class="field template-field">
+            <label for="task-template">課題テンプレート <span class="optional-mark">任意</span></label>
+            <select id="task-template" name="taskTemplate">
+              <option value="">テンプレートを選択しない</option>
+              <option value="feature">機能追加</option>
+              <option value="bugfix">不具合修正</option>
+              <option value="review">レビュー対応</option>
+              <option value="document">ドキュメント作成</option>
+            </select>
+            <span class="field-hint">選択すると課題名と内容のひな型が入力されます</span>
+          </div>
+
           <div class="field">
             <label for="task-name">課題名 <span class="required-mark">必須</span></label>
             <input
