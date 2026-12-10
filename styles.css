@@ -494,6 +494,57 @@ select {
   box-shadow: 0 0 0 3px #e8f7f1;
 }
 
+.completion-overview {
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
+  background: #fafbfe;
+}
+
+.completion-heading {
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #526078;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.completion-heading strong {
+  color: #217a51;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.completion-overview progress {
+  width: 100%;
+  height: 8px;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #e8edf5;
+}
+
+.completion-overview progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #e8edf5;
+}
+
+.completion-overview progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #42b889;
+  transition: width 180ms ease;
+}
+
+.completion-overview progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #42b889;
+}
+
 .task-search {
   margin-bottom: 8px;
   display: grid;
@@ -518,7 +569,7 @@ select {
   font-weight: 700;
 }
 
-.search-field input {
+.search-field select {
   width: 100%;
   height: 40px;
   padding: 0 11px;
@@ -530,7 +581,7 @@ select {
   font-size: 12px;
 }
 
-.search-field input:focus {
+.search-field select:focus {
   border-color: #6b87e5;
   box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
 }

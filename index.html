@@ -45,14 +45,26 @@
         </p>
         <p id="board-message" class="form-message board-message" role="status" aria-live="polite" aria-atomic="true"></p>
 
+        <div class="completion-overview">
+          <div class="completion-heading">
+            <span>全体の完了率</span>
+            <strong id="completion-rate">0%</strong>
+          </div>
+          <progress id="completion-progress" max="100" value="0" aria-label="全体の完了率">0%</progress>
+        </div>
+
         <div class="task-search" role="search" aria-label="課題を検索">
           <div class="search-field">
             <label for="task-search-name">課題名</label>
-            <input id="task-search-name" type="search" placeholder="課題名で検索" autocomplete="off">
+            <select id="task-search-name">
+              <option value="">すべての課題</option>
+            </select>
           </div>
           <div class="search-field">
             <label for="task-search-assignee">担当者名</label>
-            <input id="task-search-assignee" type="search" placeholder="担当者名で検索" autocomplete="off">
+            <select id="task-search-assignee">
+              <option value="">すべての担当者</option>
+            </select>
           </div>
           <button id="clear-task-search" class="clear-search-button" type="button">クリア</button>
         </div>
