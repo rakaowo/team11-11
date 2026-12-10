@@ -90,5 +90,21 @@
         </p>
       </section>
     </main>
+
+    <dialog
+      id="delete-confirm-dialog"
+      class="confirm-dialog"
+      aria-labelledby="delete-dialog-title"
+      aria-describedby="delete-dialog-description"
+    >
+      <div class="confirm-dialog-body">
+        <h2 id="delete-dialog-title" class="confirm-dialog-title">課題を削除しますか？</h2>
+        <p id="delete-dialog-description" class="confirm-dialog-copy">この操作は取り消せません。</p>
+        <div class="confirm-dialog-actions">
+          <button id="cancel-delete-button" class="dialog-cancel-button" type="button">キャンセル</button>
+          <button id="confirm-delete-button" class="dialog-delete-button" type="button">削除する</button>
+        </div>
+      </div>
+    </dialog>
   </body>
 </html>
