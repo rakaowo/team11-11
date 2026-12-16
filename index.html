@@ -6,6 +6,11 @@
     <meta name="theme-color" content="#f5f7fb">
     <title>課題の進捗 | Task Board</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js" defer></script>
+    <script src="firebase-config.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -14,7 +19,11 @@
         <span class="brand-mark" aria-hidden="true">T</span>
         <span>Task Board</span>
       </a>
-      <span class="header-note">課題管理</span>
+      <div id="account-actions" class="account-actions" hidden>
+        <span id="board-member-label">共有ボード参加中</span>
+        <button id="leave-board-button" class="sign-out-button" type="button">ボードから退出</button>
+        <button id="delete-board-button" class="delete-task-button" type="button" hidden>ボードを削除</button>
+      </div>
     </header>
 
     <main class="page-content">
@@ -41,16 +50,25 @@
 
         <p class="storage-note">
           <span class="storage-indicator" aria-hidden="true"></span>
-          このブラウザーに保存されます
+          共有ボードに保存され、変更はリアルタイムで反映されます
         </p>
         <p id="board-message" class="form-message board-message" role="status" aria-live="polite" aria-atomic="true"></p>
 
         <div class="completion-overview">
-          <div class="completion-heading">
-            <span>全体の完了率</span>
-            <strong id="completion-rate">0%</strong>
+          <div class="completion-metric">
+            <div class="completion-heading">
+              <span>課題終了率</span>
+              <strong id="completion-rate">0%</strong>
+            </div>
+            <progress id="completion-progress" max="100" value="0" aria-label="課題終了率">0%</progress>
           </div>
-          <progress id="completion-progress" max="100" value="0" aria-label="全体の完了率">0%</progress>
+          <div class="completion-metric">
+            <div class="completion-heading">
+              <span>課題進捗率（平均）</span>
+              <strong id="average-progress-rate">0%</strong>
+            </div>
+            <progress id="average-progress-bar" max="100" value="0" aria-label="課題進捗率の平均">0%</progress>
+          </div>
         </div>
 
         <div class="task-search" role="search" aria-label="課題を検索">
@@ -115,6 +133,64 @@
         <div class="confirm-dialog-actions">
           <button id="cancel-delete-button" class="dialog-cancel-button" type="button">キャンセル</button>
           <button id="confirm-delete-button" class="dialog-delete-button" type="button">削除する</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog
+      id="migration-dialog"
+      class="confirm-dialog"
+      aria-labelledby="migration-dialog-title"
+      aria-describedby="migration-dialog-description"
+    >
+      <div class="confirm-dialog-body">
+        <h2 id="migration-dialog-title" class="confirm-dialog-title">既存データを共有しますか？</h2>
+        <p id="migration-dialog-description" class="confirm-dialog-copy">
+          この端末に保存されている課題と担当者を共有ボードへ移行できます。移行しない場合は空のボードで開始します。
+        </p>
+        <div class="confirm-dialog-actions">
+          <button id="skip-migration-button" class="dialog-cancel-button" type="button">移行せず開始</button>
+          <button id="confirm-migration-button" class="dialog-delete-button" type="button">既存データを移行</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog
+      id="leave-board-dialog"
+      class="confirm-dialog"
+      aria-labelledby="leave-board-title"
+      aria-describedby="leave-board-description"
+    >
+      <div class="confirm-dialog-body">
+        <h2 id="leave-board-title" class="confirm-dialog-title">ボードから退出しますか？</h2>
+        <p id="leave-board-description" class="confirm-dialog-copy">
+          退出するとこの端末から課題を見られなくなります。再参加には参加パスワードが必要です。ボードのデータ自体は削除されません。
+        </p>
+        <p id="leave-board-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="confirm-dialog-actions">
+          <button id="cancel-leave-board-button" class="dialog-cancel-button" type="button">キャンセル</button>
+          <button id="confirm-leave-board-button" class="dialog-delete-button" type="button">退出する</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog
+      id="delete-board-dialog"
+      class="confirm-dialog"
+      aria-labelledby="delete-board-title"
+      aria-describedby="delete-board-description"
+    >
+      <div class="confirm-dialog-body">
+        <h2 id="delete-board-title" class="confirm-dialog-title">ボードを削除しますか？</h2>
+        <p id="delete-board-description" class="confirm-dialog-copy">
+          ボードと登録されたすべての課題・担当者を削除します。この操作は取り消せません。作成者用パスワードを入力してください。
+        </p>
+        <label class="delete-board-password-label" for="delete-board-password">作成者用パスワード</label>
+        <input id="delete-board-password" class="delete-board-password" type="password" autocomplete="current-password">
+        <p id="delete-board-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="confirm-dialog-actions">
+          <button id="cancel-delete-board-button" class="dialog-cancel-button" type="button">キャンセル</button>
+          <button id="confirm-delete-board-button" class="dialog-delete-button" type="button">ボードを削除</button>
         </div>
       </div>
     </dialog>

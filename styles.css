@@ -70,6 +70,97 @@ select {
   font-weight: 600;
 }
 
+.header-tools,
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-actions[hidden] {
+  display: none;
+}
+
+.account-actions span {
+  max-width: min(38vw, 260px);
+  overflow: hidden;
+  color: #7e8ba3;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sign-out-button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #dfe5ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #526078;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-actions .delete-task-button {
+  width: auto;
+  min-height: 34px;
+  padding: 0 11px;
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.sign-out-button:hover {
+  background: #edf2ff;
+}
+
+.sign-out-button:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 28%);
+  outline-offset: 2px;
+}
+
+.login-help {
+  margin: 0 0 12px;
+  color: #758199;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.login-page-message {
+  max-width: 760px;
+  margin: 12px auto 0;
+  text-align: center;
+}
+
+.join-board-panel {
+  margin-top: 20px;
+}
+
+.delete-board-password-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #35425b;
+  font-size: 12px;
+  font-weight: 680;
+}
+
+.delete-board-password {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 20px;
+  padding: 0 12px;
+  border: 1px solid #dfe5ef;
+  border-radius: 9px;
+  outline: none;
+  color: #1e2b45;
+  font-size: 13px;
+}
+
+.delete-board-password:focus {
+  border-color: #6b87e5;
+  box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
+}
+
 .header-link {
   color: #5574cc;
   font-size: 13px;
@@ -210,7 +301,8 @@ select {
 .field input,
 .field textarea,
 .field select,
-.task-status select {
+.task-status select,
+.task-progress-control select {
   width: 100%;
   border: 1px solid #dfe5ef;
   border-radius: 9px;
@@ -234,7 +326,8 @@ select {
   resize: vertical;
 }
 
-.task-status select {
+.task-status select,
+.task-progress-control select {
   height: 38px;
   padding: 0 9px;
 }
@@ -247,7 +340,8 @@ select {
 .field input:focus,
 .field textarea:focus,
 .field select:focus,
-.task-status select:focus {
+.task-status select:focus,
+.task-progress-control select:focus {
   border-color: #6b87e5;
   box-shadow: 0 0 0 3px rgb(80 111 219 / 13%);
 }
@@ -301,6 +395,55 @@ select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
+}
+
+.selected-assignees {
+  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selected-assignees:empty {
+  display: none;
+}
+
+.selected-assignee {
+  min-height: 34px;
+  padding: 3px 5px 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #dfe5ef;
+  border-radius: 999px;
+  background: #f5f7fc;
+  color: #35425b;
+  font-size: 12px;
+}
+
+.selected-assignee-remove {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #758199;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.selected-assignee-remove:hover {
+  background: #e8edf5;
+  color: #c84e48;
+}
+
+.selected-assignee-remove:focus-visible {
+  outline: 3px solid rgb(65 105 225 / 28%);
+  outline-offset: 1px;
 }
 
 .assignee-empty-state {
@@ -497,13 +640,20 @@ select {
 .completion-overview {
   margin-bottom: 16px;
   padding: 13px 15px;
+  display: grid;
+  gap: 12px;
   border: 1px solid #e9edf4;
   border-radius: 10px;
   background: #fafbfe;
 }
 
+.completion-metric + .completion-metric {
+  padding-top: 11px;
+  border-top: 1px solid #e9edf4;
+}
+
 .completion-heading {
-  margin-bottom: 9px;
+  margin-bottom: 7px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -516,6 +666,10 @@ select {
   color: #217a51;
   font-size: 16px;
   font-weight: 750;
+}
+
+.completion-metric:nth-child(2) .completion-heading strong {
+  color: #4169e1;
 }
 
 .completion-overview progress {
@@ -796,13 +950,53 @@ select {
   font-size: 11px;
 }
 
-.task-status {
+.task-card .task-progress {
+  margin-top: 8px;
+  display: grid;
+  gap: 5px;
+  color: #526078;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.task-card .task-progress progress {
+  width: 100%;
+  height: 6px;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #e8edf5;
+}
+
+.task-card .task-progress progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #e8edf5;
+}
+
+.task-card .task-progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #4169e1;
+}
+
+.task-card .task-progress progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #4169e1;
+}
+
+.task-status,
+.task-progress-control {
   margin-top: 12px;
   display: grid;
   gap: 5px;
   color: #758199;
   font-size: 11px;
   font-weight: 650;
+}
+
+.task-card .task-progress-control {
+  margin-top: 4px;
 }
 
 .task-actions {
@@ -992,6 +1186,11 @@ select {
     padding: 0 24px;
   }
 
+  .header-tools,
+  .account-actions {
+    gap: 8px;
+  }
+
   .page-content {
     width: min(100% - 32px, 560px);
     padding: 46px 0 56px;
@@ -1017,6 +1216,21 @@ select {
 @media (max-width: 420px) {
   .page-header {
     padding: 0 18px;
+  }
+
+  .account-actions span {
+    display: none;
+  }
+
+  .account-actions {
+    gap: 5px;
+  }
+
+  .account-actions .sign-out-button,
+  .account-actions .delete-task-button {
+    min-height: 32px;
+    padding: 0 7px;
+    font-size: 10px;
   }
 
   .page-content {

@@ -6,6 +6,11 @@
     <meta name="theme-color" content="#f5f7fb">
     <title>課題を追加 | Task Board</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js" defer></script>
+    <script src="firebase-config.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -21,7 +26,7 @@
       <section class="intro" aria-labelledby="page-title">
         <p class="eyebrow">NEW TASK</p>
         <h1 id="page-title">課題を追加する</h1>
-        <p class="intro-copy">課題の情報、締切日、担当者を入力してください。</p>
+        <p class="intro-copy">課題の情報、締切日、進捗率、担当者を入力してください。</p>
       </section>
 
       <section class="panel form-panel create-panel" aria-labelledby="form-title">
@@ -78,6 +83,24 @@
           </div>
 
           <div class="field">
+            <label for="task-progress">課題の進捗率</label>
+            <select id="task-progress" name="taskProgress">
+              <option value="0">0%</option>
+              <option value="10">10%</option>
+              <option value="20">20%</option>
+              <option value="30">30%</option>
+              <option value="40">40%</option>
+              <option value="50">50%</option>
+              <option value="60">60%</option>
+              <option value="70">70%</option>
+              <option value="80">80%</option>
+              <option value="90">90%</option>
+              <option value="100">100%</option>
+            </select>
+            <span class="field-hint">100%にすると進捗状況も「完了」になります</span>
+          </div>
+
+          <div class="field">
             <label for="assignee-name">担当者候補を追加</label>
             <div class="assignee-entry">
               <input
@@ -90,11 +113,12 @@
               >
               <button id="add-assignee-button" class="add-assignee-button" type="button">追加</button>
             </div>
-            <span class="field-hint">追加した名前はこのブラウザーに保存されます</span>
+            <span class="field-hint">追加した名前は共有ボードで共有されます</span>
           </div>
 
           <fieldset class="field assignee-fieldset">
             <legend>課題の担当者 <span class="optional-mark">任意・複数選択可</span></legend>
+            <div id="selected-assignees" class="selected-assignees" role="list" aria-label="この課題で選択中の担当者"></div>
             <div id="assignee-options" class="assignee-options"></div>
             <p id="assignee-empty-state" class="assignee-empty-state">担当者候補を追加すると、ここから選択できます。</p>
           </fieldset>
