@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isActiveMember(boardId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/boards/$(boardId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/boards/$(boardId)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    match /boards/{boardId}/members/{memberId} {
+      allow get: if boardId == "default"
+        && request.auth != null
+        && request.auth.uid == memberId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /boards/{boardId}/tasks/{taskId} {
+      allow read, write: if boardId == "default" && isActiveMember(boardId);
+    }
+
+    match /boards/{boardId}/metadata/{metadataId} {
+      allow read, write: if boardId == "default" && isActiveMember(boardId);
+    }
+  }
+}
